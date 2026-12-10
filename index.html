@@ -1,0 +1,393 @@
+<!--
+SPDX-FileCopyrightText: 2025 Pagefault Games
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8" />
+	<title>PokéRogue</title>
+	<meta name="title" content="PokéRogue" />
+	<meta name="description" content="A Pokémon fangame heavily inspired by the roguelite genre. Battle endlessly while gathering stacking items, exploring many different biomes, and reaching Pokémon stats you never thought possible." />
+	<meta name="theme-color" content="#da3838" />
+	<meta name="keywords" content="pokerogue, pokemon, roguelite" />
+	<meta name="news_keywords" content="pokerogue, pokemon, roguelite" />
+	<meta name="distribution" content="Global">
+	<meta http-equiv="audience" content="General">
+	<meta property="og:title" content="PokéRogue" />
+	<meta property="og:type" content="website" />
+	<meta property="og:description" content="A Pokémon fangame heavily inspired by the roguelite genre. Battle endlessly while gathering stacking items, exploring many different biomes, and reaching Pokémon stats you never thought possible." />
+	<meta property="og:image" content="https://pokerogue.net/logo512.png" />
+	<meta property="og:url" content="https://pokerogue.net" />
+	<meta property="og:site_name" content="PokéRogue" />
+	<meta property="twitter:title" content="PokéRogue" />
+	<meta property="twitter:description" content="A Pokémon fangame heavily inspired by the roguelite genre. Battle endlessly while gathering stacking items, exploring many different biomes, and reaching Pokémon stats you never thought possible." />
+	<meta property="twitter:image" content="https://pokerogue.net/logo512.png" />
+	<meta property="twitter:card" content="summary" />
+	<meta property="twitter:url" content="https://pokerogue.net" />
+	<link rel="apple-touch-icon" href="./logo512.png" />
+	<link rel="shortcut icon" type="image/png" href="./logo512.png" />
+	<link rel="canonical" href="https://pokerogue.net" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+	<style type="text/css">@font-face{font-family:emerald;src:url(./fonts/pokemon-emerald-pro.ttf)format("truetype")}@font-face{font-family:pkmnems;src:url(./fonts/pkmnems.ttf)format("truetype")}</style>
+	<link rel="manifest" href="./manifest.webmanifest">
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./service-worker.js").then(
+          function (registration) {
+            console.log("ServiceWorker registration successful");
+          },
+          function (err) {
+            console.log("ServiceWorker registration failed: ", err);
+          },
+        );
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', e => {
+      // Prevent invasive install prompt (users are still able to install as an app)
+      e.preventDefault();
+    });
+  </script>
+  <style>
+    html, body { background: #484050; }
+    @media (display-mode: fullscreen) {
+      body { background: #000000; }
+    }
+    #touchControls:not(.visible) { display: none; }
+  </style>
+  <script>
+    (function () {
+      function inject(manifest) {
+        (manifest.preloads || []).forEach(function (href) {
+          var link = document.createElement("link");
+          link.rel = "modulepreload";
+          link.href = href;
+          document.head.appendChild(link);
+        });
+        (manifest.css || []).forEach(function (href) {
+          var link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = href;
+          document.head.appendChild(link);
+        });
+        var script = document.createElement("script");
+        script.type = "module";
+        script.src = manifest.js;
+        document.body.appendChild(script);
+      }
+
+      fetch("./asset-manifest.json", { cache: "no-store" })
+        .then(function (res) {
+          if (!res.ok) {
+            throw new Error("asset-manifest.json fetch failed: " + res.status);
+          }
+          return res.json();
+        })
+        .then(inject)
+        .catch(function (err) {
+          console.error("Failed to fetch current asset manifest:", err);
+          document.body.innerHTML =
+            '<p style="color:#fff;text-align:center;margin-top:2em;">Failed to load PokéRogue. Please check your connection and try again.</p>';
+        });
+    })();
+  </script>
+
+  <script id="capacitor-browser-fix">
+    // On Capacitor native builds, window.open(..., "_blank") tries to open a
+    // new window which the WebView silently drops. Instead we set location.href,
+    // which Capacitor's bridge intercepts for external URLs and routes to the
+    // system browser via Intent.ACTION_VIEW (Android) or openURL (iOS).
+    // No extra plugins required — this is built into Capacitor's core bridge.
+    (function () {
+      var _nativeOpen = window.open.bind(window);
+      window.open = function (url, target, features) {
+        var cap = window.Capacitor;
+        if (
+          cap &&
+          cap.isNativePlatform &&
+          cap.isNativePlatform() &&
+          url &&
+          /^https?:\/\//.test(url)
+        ) {
+          window.location.href = url;
+          return null;
+        }
+        return _nativeOpen(url, target, features);
+      };
+    })();
+  </script>
+
+  <script id="android-trigger-axis-fix">
+    // Anbernic-style Android handhelds expose their analog Hall-effect L2/R2
+    // triggers as a Gamepad axis stream but never populate buttons[6]/[7]
+    // (GamepadButton.pressed/.value stay 0). Phaser only emits down/up from
+    // buttons[n].value >= 1, so the game never sees the triggers.
+    //
+    // This wraps navigator.getGamepads so every snapshot the game reads carries
+    // synthetic buttons[6]/[7] derived from the axis stream (and from analog
+    // trigger buttons that never quite reach 1.0).
+    (function () {
+      // ── Tuning (safe defaults; no per-device profile) ──────────────────────
+      var FIRST_TRIGGER_AXIS = 4;   // axes 0..3 are the two thumbsticks
+      var PRESS_DELTA        = 0.5; // deviation from rest that counts as pressed
+      var ANALOG_BTN_PRESS   = 0.5; // native buttons[6/7].value over this = pressed
+      var L2_BTN_INDEX       = 6;
+      var R2_BTN_INDEX       = 7;
+
+      var cap = window.Capacitor;
+      if (!(cap && typeof cap.getPlatform === "function" && cap.getPlatform() === "android")) {
+        return;
+      }
+
+      var nav = window.navigator;
+      var nativeGet = nav.getGamepads || nav.webkitGetGamepads;
+      if (typeof nativeGet !== "function") {
+        return;
+      }
+      nativeGet = nativeGet.bind(nav);
+
+      // Per-pad rest baseline for candidate trigger axes, keyed by index + id.
+      var baselines = Object.create(null);
+
+      function makeButton(pressed) {
+        return { pressed: pressed, touched: pressed, value: pressed ? 1 : 0 };
+      }
+
+      function synthPad(pad) {
+        if (!pad) {
+          return pad;
+        }
+        var axes = pad.axes || [];
+        var key = pad.index + ":" + pad.id;
+        var base = baselines[key];
+        if (!base) {
+          base = baselines[key] = Object.create(null);
+        }
+
+        // Candidate trigger axes: everything past the two thumbsticks. Record
+        // each one's rest position the first time we see it.
+        var cand = [];
+        for (var i = FIRST_TRIGGER_AXIS; i < axes.length; i++) {
+          if (typeof base[i] !== "number") {
+            base[i] = axes[i]; // first sight of this axis = its rest position
+          }
+          cand.push(i);
+        }
+
+        var l2 = false;
+        var r2 = false;
+        if (cand.length >= 2) {
+          // Common ABS_Z / ABS_RZ layout: one axis per trigger, judged
+          // independently against its own rest position.
+          l2 = Math.abs(axes[cand[0]] - base[cand[0]]) > PRESS_DELTA;
+          r2 = Math.abs(axes[cand[1]] - base[cand[1]]) > PRESS_DELTA;
+        } else if (cand.length === 1) {
+          // Single combined axis: negative pull -> L2, positive pull -> R2.
+          var d = axes[cand[0]] - base[cand[0]];
+          l2 = d < -PRESS_DELTA;
+          r2 = d > PRESS_DELTA;
+        }
+
+        var nativeButtons = pad.buttons || [];
+        function nativeAnalogPressed(idx) {
+          var b = nativeButtons[idx];
+          return !!b && (b.pressed || b.value > ANALOG_BTN_PRESS);
+        }
+
+        // Fold in analog trigger buttons that report a value but never reach the
+        // 1.0 Phaser needs.
+        l2 = l2 || nativeAnalogPressed(L2_BTN_INDEX);
+        r2 = r2 || nativeAnalogPressed(R2_BTN_INDEX);
+
+        var len = Math.max(nativeButtons.length, R2_BTN_INDEX + 1);
+        var buttons = new Array(len);
+        for (var k = 0; k < len; k++) {
+          var nb = nativeButtons[k];
+          buttons[k] = nb
+            ? { pressed: nb.pressed, touched: nb.touched, value: nb.value }
+            : makeButton(false);
+        }
+        buttons[L2_BTN_INDEX] = makeButton(l2);
+        buttons[R2_BTN_INDEX] = makeButton(r2);
+
+        if (window.__triggerAxisDebug) {
+          try {
+            console.log("[trigger-axis-fix]", pad.index, pad.id,
+              "axes=", Array.prototype.slice.call(axes),
+              "candidateAxes=", cand, "L2=", l2, "R2=", r2);
+          } catch (e) { /* ignore */ }
+        }
+
+        // Phaser skips updates when pad.timestamp regresses, so forward it (and
+        // the rest of the identifying fields / axes) verbatim.
+        return {
+          id: pad.id,
+          index: pad.index,
+          connected: pad.connected,
+          mapping: pad.mapping,
+          timestamp: pad.timestamp,
+          axes: axes,
+          buttons: buttons,
+          vibrationActuator: pad.vibrationActuator,
+        };
+      }
+
+      function wrapped() {
+        var pads = nativeGet();
+        if (!pads) {
+          return pads;
+        }
+        var out = [];
+        for (var i = 0; i < pads.length; i++) {
+          out.push(pads[i] ? synthPad(pads[i]) : null);
+        }
+        return out;
+      }
+
+      try {
+        nav.getGamepads = wrapped;
+        if (nav.webkitGetGamepads) {
+          nav.webkitGetGamepads = wrapped;
+        }
+      } catch (e) {
+        // getGamepads may be non-writable on some engines; nothing else to do.
+      }
+    })();
+  </script>
+</head>
+
+<body>
+	<div id="app"></div>
+	<div id="touchControls">
+		<div class="left">
+			<div id="control-group-dpad" class="control-group control-group-dpad">
+				<div id="dpad" data-control-key="DPAD">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
+						<title>D-Pad Touch Controls</title>
+						<path id="dpadUp" data-key="UP"
+							d="M48,5.8C48,2.5,45.4,0,42,0H29.9C26.6,0,24,2.4,24,5.8V24h24V5.8z" />
+						<path id="dpadRight" data-key="RIGHT"
+							d="M66.2,24H48v24h18.2c3.3,0,5.8-2.7,5.8-6V29.9C72,26.5,69.5,24,66.2,24z" />
+						<path id="dpadDown" data-key="DOWN"
+							d="M24,66.3c0,3.3,2.6,5.7,5.9,5.7H42c3.3,0,6-2.4,6-5.7V48H24V66.3z" />
+						<path id="dpadLeft" data-key="LEFT"
+							d="M5.7,24C2.4,24,0,26.5,0,29.9V42c0,3.3,2.3,6,5.7,6H24V24H5.7z" />
+						<rect id="dpadCenter" x="24" y="24" width="24" height="24" />
+					</svg>
+				</div>
+			</div>
+		</div>
+
+		<div class="right">
+			<div id="control-group-action" class="control-group">
+				<div id="apadAction" class="apad-button apad-circle" data-key="ACTION">
+					<span class="apad-label">A</span>
+				</div>
+			</div>
+
+			<div id="control-group-cancel" class="control-group">
+				<div id="apadCancel" class="apad-button apad-circle" data-key="CANCEL">
+					<span class="apad-label">B</span>
+				</div>
+			</div>
+
+			<div id="control-group-extra-1" class="control-group control-group-extra">
+				<!-- buttons to navigate settings tabs -->
+				<div id="apadPreviousTab" class="apad-button apad-square apad-small" data-key="CYCLE_FORM">
+					<span class="apad-label">F</span>
+				</div>
+				<div id="apadNextTab" class="apad-button apad-square apad-small" data-key="CYCLE_SHINY">
+					<span class="apad-label">R</span>
+				</div>
+				<!-- buttons to open filter menu in starter select -->
+				<div id="apadOpenFilters" class="apad-button apad-rectangle apad-small" data-key="STATS">
+					<span class="apad-label">C</span>
+				</div>
+				<!-- main menu button -->
+				<div id="apadMenu" class="apad-button apad-rectangle apad-small" data-key="MENU">
+					<span class="apad-label">Menu</span>
+				</div>
+				<!-- screenshot button: no data-key - not a game-button mapping, see touch-controls.ts -->
+				<div id="apadScreenshot" class="apad-button apad-rectangle apad-small">
+					<span class="apad-label">📷</span>
+				</div>
+			</div>
+
+			<div id="control-group-extra-2" class="control-group control-group-extra">
+				<!-- buttons to cycle through pokemon characteristics in starter select -->
+				<div id="apadCycleForm" class="apad-button apad-square apad-small" data-key="CYCLE_FORM">
+					<span class="apad-label">F</span>
+				</div>
+				<div id="apadCycleGender" class="apad-button apad-square apad-small" data-key="CYCLE_GENDER">
+					<span class="apad-label">G</span>
+				</div>
+				<div id="apadCycleShiny" class="apad-button apad-square apad-small" data-key="CYCLE_SHINY">
+					<span class="apad-label">R</span>
+				</div>
+				<div id="apadCycleAbility" class="apad-button apad-square apad-small" data-key="CYCLE_ABILITY">
+					<span class="apad-label">E</span>
+				</div>
+				<div id="apadCycleNature" class="apad-button apad-square apad-small" data-key="CYCLE_NATURE">
+					<span class="apad-label">N</span>
+				</div>
+				<div id="apadCycleTera" class="apad-button apad-square apad-small" data-key="CYCLE_TERA">
+					<span class="apad-label">V</span>
+				</div>
+				<!-- buttons to display battle-specific information -->
+				<div id="apadInfo" class="apad-button apad-rectangle apad-small" data-key="CYCLE_TERA">
+					<span class="apad-label">V</span>
+				</div>
+				<div id="apadStats" class="apad-button apad-rectangle apad-small" data-key="STATS">
+					<span class="apad-label">C</span>
+				</div>
+			</div>
+
+		</div>
+	</div>
+
+  <script id="canvas-scale-fix">
+    // Adapted from PodarSmarty's offline rogue client.
+    // CSS-transforms the #app container to always fit the WebView viewport,
+    // regardless of Android inset behaviour or Phaser scale manager timing.
+    (function () {
+      function fixScale() {
+        var gameContainer = document.getElementById('app');
+        if (!gameContainer) return;
+
+        // visualViewport gives the actual visible area, excluding system UI
+        // and any browser chrome. Falls back to clientWidth/Height if not available.
+        var vv = window.visualViewport;
+        var webViewWidth  = vv ? vv.width  : document.documentElement.clientWidth;
+        var webViewHeight = vv ? vv.height : document.documentElement.clientHeight;
+
+        var gameWidth     = gameContainer.offsetWidth;
+        var gameHeight    = gameContainer.offsetHeight;
+        if (!gameWidth || !gameHeight) return;
+
+        var scaleX = webViewWidth  / gameWidth;
+        var scaleY = webViewHeight / gameHeight;
+        var scale  = Math.min(scaleX, scaleY);
+
+        gameContainer.style.transform       = 'scale(' + scale + ')';
+        gameContainer.style.transformOrigin = 'left top';
+        gameContainer.style.marginTop       = 'env(safe-area-inset-top, 0px)';
+      }
+
+      // Run after initial render with a small delay to let iOS settle
+      window.addEventListener('load', function() { setTimeout(fixScale, 100); });
+      // Re-run on resize and orientation change
+      window.addEventListener('resize', fixScale);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', fixScale);
+      }
+      window.addEventListener('orientationchange', function () {
+        // Small delay to let the viewport settle after rotation
+        setTimeout(fixScale, 100);
+      });
+    })();
+  </script>
+</body>
+</html>

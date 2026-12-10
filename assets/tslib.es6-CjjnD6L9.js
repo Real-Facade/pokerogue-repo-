@@ -1,0 +1,2 @@
+import{n as e}from"./rolldown-runtime-DvfoX5Ak.js";function __rest(e,t){var n={};for(var r in e)Object.prototype.hasOwnProperty.call(e,r)&&t.indexOf(r)<0&&(n[r]=e[r]);if(e!=null&&typeof Object.getOwnPropertySymbols==`function`)for(var i=0,r=Object.getOwnPropertySymbols(e);i<r.length;i++)t.indexOf(r[i])<0&&Object.prototype.propertyIsEnumerable.call(e,r[i])&&(n[r[i]]=e[r[i]]);return n}function init_tslib_es6(){return(init_tslib_es6=e((()=>{})))()}export{init_tslib_es6 as n,__rest as t};
+//# sourceMappingURL=tslib.es6-CjjnD6L9.js.map

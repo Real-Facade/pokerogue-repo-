@@ -1,0 +1,2 @@
+import{n as e}from"./rolldown-runtime-DvfoX5Ak.js";import{n as t,t as n}from"./dist-Dd3VCc5W.js";var BrowserWeb;function init_web(){return(init_web=e((()=>{t(),BrowserWeb=class extends n{constructor(){super(),this._lastWindow=null}async open(e){this._lastWindow=window.open(e.url,e.windowName||`_blank`)}async close(){return new Promise((e,t)=>{this._lastWindow==null?t(`No active window to close!`):(this._lastWindow.close(),this._lastWindow=null,e())})}},new BrowserWeb})))()}init_web();export{BrowserWeb};
+//# sourceMappingURL=web-DwYk2ai5.js.map
